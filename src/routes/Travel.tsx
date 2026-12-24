@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback } from 'react';
+import { lazy, Suspense, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { iconSvg } from '../components/travel/pin-icons';
@@ -65,8 +65,19 @@ export function Travel() {
       setParams(country ? { country } : {}, { replace: true, preventScrollReset: true }),
     [setParams],
   );
+  // On phones the list sits below the globe, so opening a country from it
+  // would zoom a globe that has been scrolled off screen. Bring it back
+  // into view first. (Single-column layout = below the 56rem breakpoint.)
+  const stageRef = useRef<HTMLDivElement>(null);
   const toggle = useCallback(
-    (country: string) => setSelected(country === selected ? null : country),
+    (country: string) => {
+      const opening = country !== selected;
+      setSelected(opening ? country : null);
+      if (opening && window.matchMedia('(max-width: 55.99rem)').matches) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        stageRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+      }
+    },
     [selected, setSelected],
   );
 
@@ -111,15 +122,29 @@ export function Travel() {
         </header>
 
         <div className="travel__layout">
-          <div className="travel__stage" aria-hidden="true">
-            <Suspense fallback={<div className="travel-globe travel-globe--loading" />}>
-              <TravelGlobe
-                visits={visits}
-                home={travel.home}
-                selected={selected}
-                onSelect={setSelected}
-              />
-            </Suspense>
+          <div className="travel__stage-wrap" ref={stageRef}>
+            <div className="travel__stage" aria-hidden="true">
+              <Suspense fallback={<div className="travel-globe travel-globe--loading" />}>
+                <TravelGlobe
+                  visits={visits}
+                  home={travel.home}
+                  selected={selected}
+                  onSelect={setSelected}
+                />
+              </Suspense>
+            </div>
+            {/* On the globe itself, so zooming out is always within reach —
+                on a phone the list can be a long scroll away. Outside the
+                aria-hidden stage so it stays reachable by keyboard. */}
+            {selected ? (
+              <button
+                type="button"
+                className="button travel__zoom-out"
+                onClick={() => setSelected(null)}
+              >
+                <span aria-hidden="true">←</span> All countries
+              </button>
+            ) : null}
           </div>
 
           <div className="travel__panel">
@@ -186,11 +211,6 @@ export function Travel() {
                 );
               })}
             </ul>
-            {selected ? (
-              <button type="button" className="button travel__reset" onClick={() => setSelected(null)}>
-                Show whole globe
-              </button>
-            ) : null}
           </div>
         </div>
       </div>

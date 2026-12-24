@@ -659,8 +659,14 @@ code {
 .travel__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-6);
+  gap: var(--space-3) var(--space-5);
   margin: var(--space-5) 0 0;
+}
+
+@media (min-width: 40rem) {
+  .travel__stats {
+    gap: var(--space-6);
+  }
 }
 
 .travel__stats dt {
@@ -673,10 +679,30 @@ code {
 
 .travel__stats dd {
   margin: 0;
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+}
+
+@media (min-width: 40rem) {
+  .travel__stats dd {
+    font-size: var(--text-2xl);
+  }
+}
+
+.travel__stage-wrap {
+  position: relative;
+  scroll-margin-top: calc(3.75rem + var(--space-4));
+}
+
+.travel__zoom-out {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 1;
+  background-color: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  backdrop-filter: blur(6px);
 }
 
 .travel__layout {
@@ -933,6 +959,21 @@ code {
   --pin-h: 37px;
 }
 
+/* Touch screens: a city tack is ~13px, too small to tap reliably. An
+   invisible 40px target is centred on the tack's ball; it is a child of the
+   pin, so taps on it count as taps on the pin. */
+@media (pointer: coarse) {
+  .travel-pin::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--pin-h) * 0.25 - 20px);
+    left: 50%;
+    width: 40px;
+    height: 40px;
+    transform: translateX(-50%);
+  }
+}
+
 .travel-pin[data-hidden='true'] {
   opacity: 0;
   pointer-events: none;
@@ -1096,10 +1137,6 @@ code {
   width: 0.9rem;
   height: 0.9rem;
   color: var(--globe-pin-badge-icon);
-}
-
-.travel__reset {
-  margin-top: var(--space-4);
 }
 
 @media (min-width: 56rem) {
