@@ -39,6 +39,28 @@
   --color-accent-contrast: #ffffff;
   --color-focus: #1f5fd0;
 
+  /* ---- globe (/travel) ----
+     Read from JS by TravelGlobe — WebGL cannot use var(). Keep every value
+     #rrggbb: the component derives translucent variants from them. */
+  --globe-ocean: #c2d2e7;
+  --globe-ocean-glow: #9fb2cf;
+  --globe-land: #e6ebf2;
+  --globe-border: #7f8fa7;
+  --globe-visited: #1c222b;
+  --globe-visited-side: #0d1117;
+  --globe-atmosphere: #8fb4f5;
+  /* pins are HTML/SVG, so these are used as var() directly */
+  --globe-pin-gold-light: #fff1b8;
+  --globe-pin-gold: #e2a72e;
+  --globe-pin-gold-dark: #8f5f0a;
+  --globe-pin-needle-light: #f2f4f7;
+  --globe-pin-needle-dark: #7b818c;
+  --globe-pin-badge-bg-light: #ffffff;
+  --globe-pin-badge-bg: #fdf3dc;
+  --globe-pin-badge-icon: #8a5a08;
+  --globe-pin-gloss: #ffffff;
+  --globe-pin-name-bg: #ffffff;
+
   /* ---- type ---- */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
@@ -99,6 +121,23 @@
     --color-accent-hover: #a3c7ff;
     --color-accent-contrast: #0d1117;
     --color-focus: #7cb0ff;
+    --globe-ocean: #0c1626;
+    --globe-ocean-glow: #0a1a33;
+    --globe-land: #223047;
+    --globe-border: #4d5f7b;
+    --globe-visited: #f4f6fa;
+    --globe-visited-side: #a9b3c2;
+    --globe-atmosphere: #3d78d8;
+    --globe-pin-gold-light: #fff1b8;
+    --globe-pin-gold: #e8b03c;
+    --globe-pin-gold-dark: #8f5f0a;
+    --globe-pin-needle-light: #f2f4f7;
+    --globe-pin-needle-dark: #7b818c;
+    --globe-pin-badge-bg-light: #2a3446;
+    --globe-pin-badge-bg: #141b27;
+    --globe-pin-badge-icon: #f4cd72;
+    --globe-pin-gloss: #ffffff;
+    --globe-pin-name-bg: #161b22;
   }
 }
 
@@ -117,4 +156,21 @@
   --color-accent-hover: #a3c7ff;
   --color-accent-contrast: #0d1117;
   --color-focus: #7cb0ff;
+  --globe-ocean: #0c1626;
+  --globe-ocean-glow: #0a1a33;
+  --globe-land: #223047;
+  --globe-border: #4d5f7b;
+  --globe-visited: #f4f6fa;
+  --globe-visited-side: #a9b3c2;
+  --globe-atmosphere: #3d78d8;
+  --globe-pin-gold-light: #fff1b8;
+  --globe-pin-gold: #e8b03c;
+  --globe-pin-gold-dark: #8f5f0a;
+  --globe-pin-needle-light: #f2f4f7;
+  --globe-pin-needle-dark: #7b818c;
+  --globe-pin-badge-bg-light: #2a3446;
+  --globe-pin-badge-bg: #141b27;
+  --globe-pin-badge-icon: #f4cd72;
+  --globe-pin-gloss: #ffffff;
+  --globe-pin-name-bg: #161b22;
 }

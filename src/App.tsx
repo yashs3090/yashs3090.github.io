@@ -7,6 +7,7 @@ import { Apps } from './routes/Apps';
 import { Home } from './routes/Home';
 import { NotFound } from './routes/NotFound';
 import { Resume } from './routes/Resume';
+import { Travel } from './routes/Travel';
 
 /**
  * BrowserRouter (clean paths) rather than HashRouter is safe here only
@@ -27,6 +28,7 @@ export function App() {
             <Route path="/" element={<Home />} />
             <Route path="/resume" element={<Resume />} />
             <Route path="/apps" element={<Apps />} />
+            <Route path="/travel" element={<Travel />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>

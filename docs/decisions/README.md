@@ -45,3 +45,4 @@ What else was on the table and why it lost.
 | [0006](0006-two-audiences-one-site.md) | Two audiences; recruiters own `/`, apps get `/apps` | Accepted (placement amended by 0007) |
 | [0007](0007-landing-minimal-content-on-resume.md) | Landing stays minimal; content lives on `/resume` | Accepted |
 | [0008](0008-theming-three-states.md) | Three theme states; dark defined under two selectors | Accepted |
+| [0009](0009-travel-globe.md) | `/travel` is a lazy-loaded WebGL globe; colors read from tokens | Accepted |

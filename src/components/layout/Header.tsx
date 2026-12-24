@@ -11,6 +11,7 @@ import { ThemeToggle } from './ThemeToggle';
 const navItems = [
   { to: '/', label: 'Home' },
   { to: '/resume', label: 'Resume' },
+  { to: '/travel', label: 'Travel' },
 ] as const;
 
 export function Header() {
