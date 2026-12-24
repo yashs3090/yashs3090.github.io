@@ -16,6 +16,7 @@ index.html          inline pre-paint theme script → mounts #root
               ├── /         Home      sparse landing
               ├── /resume   Resume    all substantive content
               ├── /apps     Apps      placeholder (unlinked in the UI)
+              ├── /travel   Travel    3D globe of places visited (globe chunk lazy-loaded)
               └── *         NotFound
 ```
 
@@ -45,6 +46,7 @@ and its schema live together:
 | `projects.ts` | `Project[]` — `featured` flag splits the grid from the "Also:" line | Resume |
 | `education.ts` | `Education[]` | Resume |
 | `apps.ts` | app links | Apps |
+| `travel.ts` | `TravelConfig` + `Visit[]` — countries (world-atlas names) and cities | Travel |
 
 Adding content is appending a typed object to an array. No JSX involved.
 → [ADR 0005](decisions/0005-content-as-typed-data.md)

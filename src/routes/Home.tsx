@@ -26,6 +26,11 @@ export function Home() {
           <Link className="button button--primary" to="/resume">
             Resume
           </Link>
+          {/* Secondary styling on purpose: Resume stays the primary action,
+              because recruiters are the audience this page optimises for. */}
+          <Link className="button" to="/travel">
+            Travel
+          </Link>
         </nav>
 
         <ul className="landing__socials">

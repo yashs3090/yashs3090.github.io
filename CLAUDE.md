@@ -12,6 +12,7 @@ It serves **two separate audiences**, and that split drives most structural deci
 | Audience | Surface | Optimize for |
 |---|---|---|
 | Recruiters / hiring managers | `/resume` | A 45-second skim. Experience leads. |
+| Yash | `/travel` | A 3D globe of places visited. Personal, linked in the header. → [ADR 0009](docs/decisions/0009-travel-globe.md) |
 | Yash | `/apps` | A link list for personal apps and tools. Not recruiter-facing. **Currently unlinked in the UI** — the route resolves, but nothing navigates to it while the page is a placeholder. |
 
 `/` is a deliberately sparse landing page pending a design pass — **do not add content
