@@ -4,15 +4,31 @@ import { MeshPhongMaterial } from 'three';
 import { feature } from 'topojson-client';
 import type { Feature, Geometry, Position } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-// Served as a separate static asset rather than inlined into the JS chunk:
-// ~750 KB of JSON is far cheaper to fetch than to parse as a JS literal.
-import countriesUrl from 'world-atlas/countries-50m.json?url';
 
 import type { City, LandmarkKind, PinIcon, Visit } from '../../content/travel';
 import { usePrefersReducedMotion, useResolvedTheme } from '../../lib/use-media';
 import { iconSvg } from './pin-icons';
+import { loadDetailedWorld, loadSimplifiedWorld } from './world-data';
 
 type CountryFeature = Feature<Geometry, { name: string }>;
+type WorldTopology = Topology<{ countries: GeometryCollection<{ name: string }> }>;
+
+function toCountries(data: unknown): CountryFeature[] {
+  const topology = data as WorldTopology;
+  return feature(topology, topology.objects.countries).features as CountryFeature[];
+}
+
+/** Run when the browser is idle, so background work never janks a drag. */
+function whenIdle(task: () => void): () => void {
+  // Safari only shipped requestIdleCallback recently; the DOM types assume
+  // it always exists, hence the typeof check rather than `in`.
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(task, { timeout: 4000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(task, 1500);
+  return () => window.clearTimeout(id);
+}
 
 interface Pin extends City {
   /** The visit this pin belongs to (its `country`). */
@@ -47,6 +63,8 @@ export interface TravelGlobeProps {
 }
 
 const NO_PINS: Pin[] = [];
+/** Max points re-triangulated per idle period during the background upgrade. */
+const UPGRADE_BATCH_POINTS = 5000;
 
 /** Camera distance in globe radii above the surface. */
 const ALTITUDE_OVERVIEW = 1.9;
@@ -189,6 +207,8 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const resumeTimer = useRef<number | undefined>(undefined);
+  /** True while the visitor is dragging; background upgrades wait for it. */
+  const interacting = useRef(false);
   // Read inside OrbitControls listeners, which are attached once and would
   // otherwise see a stale `selected` from the first render.
   const selectedRef = useRef(selected);
@@ -198,6 +218,10 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [countries, setCountries] = useState<CountryFeature[]>([]);
+  /** Full-detail shapes by name, once the background download lands. */
+  const [detailed, setDetailed] = useState<Map<string, CountryFeature> | null>(null);
+  /** Countries already swapped to full detail by the background upgrade. */
+  const [upgraded, setUpgraded] = useState<ReadonlySet<string>>(() => new Set());
   const [loadFailed, setLoadFailed] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -209,17 +233,13 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
   const palette = useMemo(readPalette, [theme]);
 
   // ---- data ----
+  // The simplified map is what gets drawn. The route usually started this
+  // request already (see Travel.tsx); here it just picks up the result.
   useEffect(() => {
     let cancelled = false;
-    fetch(countriesUrl)
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json() as Promise<Topology<{ countries: GeometryCollection<{ name: string }> }>>;
-      })
-      .then((topology) => {
-        if (cancelled) return;
-        const collection = feature(topology, topology.objects.countries);
-        setCountries(collection.features as CountryFeature[]);
+    loadSimplifiedWorld()
+      .then((data) => {
+        if (!cancelled) setCountries(toCountries(data));
       })
       .catch(() => {
         if (!cancelled) setLoadFailed(true);
@@ -228,6 +248,75 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
       cancelled = true;
     };
   }, []);
+
+  // Once the globe is drawn, fetch the detailed map in the background. The
+  // selected country is swapped to it immediately; every other country is
+  // upgraded progressively below.
+  const fetchDetailed = useCallback(() => {
+    loadDetailedWorld()
+      .then((data) => {
+        setDetailed((current) => current ?? new Map(toCountries(data).map((c) => [c.properties.name, c])));
+      })
+      .catch(() => {
+        // Not fatal: zoomed-in countries just keep their simplified borders.
+      });
+  }, []);
+
+  useEffect(() => {
+    if (countries.length === 0) return;
+    return whenIdle(fetchDetailed);
+  }, [countries, fetchDetailed]);
+
+  // Progressive upgrade of the whole globe to full detail. Doing it in one go
+  // re-triangulates ~80k points on the main thread — a visible freeze, very
+  // likely while someone is dragging. Instead: small batches (by point
+  // count, so Russia goes alone), one per idle period, skipped while the
+  // globe is being dragged.
+  useEffect(() => {
+    if (!detailed || countries.length === 0) return;
+
+    const pointCount = (c: CountryFeature) => {
+      let n = 0;
+      const walk = (a: unknown): void => {
+        if (Array.isArray(a)) {
+          if (typeof a[0] === 'number') n += 1;
+          else a.forEach(walk);
+        }
+      };
+      walk((c.geometry as { coordinates?: unknown }).coordinates);
+      return n;
+    };
+
+    const queue = countries.map((c) => c.properties.name).filter((name) => detailed.has(name));
+    let cancel: (() => void) | undefined;
+    let next = 0;
+
+    const step = () => {
+      if (interacting.current) {
+        cancel = whenIdle(step);
+        return;
+      }
+      const batch: string[] = [];
+      let budget = UPGRADE_BATCH_POINTS;
+      while (next < queue.length && (batch.length === 0 || budget > 0)) {
+        const name = queue[next++];
+        batch.push(name);
+        budget -= pointCount(detailed.get(name)!);
+      }
+      setUpgraded((current) => new Set([...current, ...batch]));
+      if (next < queue.length) cancel = whenIdle(step);
+    };
+
+    cancel = whenIdle(step);
+    return () => cancel?.();
+  }, [detailed, countries]);
+
+  const upgrading = detailed !== null && upgraded.size < detailed.size;
+
+  // Someone picked a country before the idle fetch ran: start it now.
+  useEffect(() => {
+    if (selected && !detailed) fetchDetailed();
+  }, [selected, detailed, fetchDetailed]);
 
   /** Shape name → the visit it belongs to (Hong Kong → China, etc.). */
   const visitByShape = useMemo(() => {
@@ -254,6 +343,24 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
     }
   }, [countries, visitByShape]);
 
+  // Shape names belonging to the selected visit (China → China, Hong Kong,
+  // Macao).
+  const selectedShapes = useMemo(() => {
+    const visit = selected ? visits.find((v) => v.country === selected) : undefined;
+    return new Set(visit ? [visit.country, ...(visit.also ?? [])] : []);
+  }, [visits, selected]);
+
+  // What the globe draws: the simplified world, with full-detail shapes for
+  // the selected country and for everything the upgrade has reached. Every other feature keeps
+  // its object identity, so globe.gl rebuilds only the swapped ones.
+  const shownCountries = useMemo(() => {
+    if (!detailed) return countries;
+    return countries.map((c) => {
+      const name = c.properties.name;
+      return upgraded.has(name) || selectedShapes.has(name) ? (detailed.get(name) ?? c) : c;
+    });
+  }, [countries, detailed, upgraded, selectedShapes]);
+
   // Pins exist only for the selected country: the overview stays clean, and
   // a country's places drop in as the camera arrives. Landmarks come last so
   // their bigger icon pins draw over any city at the same spot (Colosseum
@@ -270,9 +377,10 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
   const focus = useMemo<Focus | null>(() => {
     if (!selected) return null;
     const visit = visits.find((v) => v.country === selected);
-    const shape = countries.find((c) => c.properties.name === selected);
+    const shape =
+      detailed?.get(selected) ?? countries.find((c) => c.properties.name === selected);
     return visit ? focusFor(visit, shape) : null;
-  }, [selected, visits, countries]);
+  }, [selected, visits, countries, detailed]);
 
   // ---- material ----
   // One material for the life of the component; the theme only changes its
@@ -320,10 +428,12 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
 
     // Pause the spin while someone is holding the globe; resume once idle.
     controls.addEventListener('start', () => {
+      interacting.current = true;
       window.clearTimeout(resumeTimer.current);
       controls.autoRotate = false;
     });
     controls.addEventListener('end', () => {
+      interacting.current = false;
       window.clearTimeout(resumeTimer.current);
       // Stay put while a country is selected; spinning away from it would
       // undo the visitor's choice.
@@ -507,13 +617,14 @@ export function TravelGlobe({ visits, home, selected, onSelect }: TravelGlobePro
           animateIn={!reducedMotion}
           onGlobeClick={handleGlobeClick}
           // ---- every country, with borders; visited ones filled ----
-          polygonsData={countries}
+          polygonsData={shownCountries}
           polygonCapColor={accessors.fill}
           polygonSideColor={accessors.side}
           polygonStrokeColor={accessors.stroke}
           polygonAltitude={polygonAltitude}
-          polygonCapCurvatureResolution={3}
-          polygonsTransitionDuration={reducedMotion ? 0 : 300}
+          // Instant while upgrading: swapped countries are new objects to
+          // globe.gl and would otherwise visibly grow in from the surface.
+          polygonsTransitionDuration={reducedMotion || upgrading ? 0 : 300}
           polygonLabel={countryLabel}
           onPolygonHover={handlePolygonHover}
           onPolygonClick={handlePolygonClick}
