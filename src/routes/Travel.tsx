@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { iconSvg } from '../components/travel/pin-icons';
+import { loadSimplifiedWorld } from '../components/travel/world-data';
 import { travel, visits, type City, type LandmarkKind } from '../content/travel';
 
 /*
@@ -54,6 +55,12 @@ function OccasionTag({ city }: { city: City }) {
 }
 
 export function Travel() {
+  // Start the map download now, alongside the lazy globe chunk, instead of
+  // after the globe has loaded and mounted. Errors surface in the globe.
+  useEffect(() => {
+    loadSimplifiedWorld().catch(() => {});
+  }, []);
+
   // The selection lives in the URL (?country=Spain) so a zoomed-in view can
   // be linked to directly. `replace` keeps each click out of the back stack.
   const [params, setParams] = useSearchParams();

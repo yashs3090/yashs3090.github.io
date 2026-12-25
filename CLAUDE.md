@@ -63,6 +63,7 @@ src/
   styles/                      tokens.css (theme) + global.css
   lib/                         theme state, hooks
 public/                        static passthrough; resume.pdf goes here
+scripts/build-world.mjs        regenerates the /travel globe's simplified map (ADR 0009)
 ```
 
 ## The rule that matters most

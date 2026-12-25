@@ -29,11 +29,27 @@ add nothing to the cost of `/resume`, the page recruiters load.
 - **Code-split.** `routes/Travel.tsx` loads `components/travel/TravelGlobe.tsx` with
   `React.lazy`. three.js and globe.gl make up the `TravelGlobe-*.js` chunk (~570 KB gzipped),
   which only downloads on `/travel`. The main bundle is unchanged.
-- **Map data is a fetched asset, not an import.** `world-atlas/countries-50m.json?url` makes
-  Vite emit the file as a static asset, and the component fetches it. Inlining ~750 KB of JSON
-  into the JS chunk would make the browser parse it as a JS literal. The 50m dataset is used
-  instead of 110m because 110m leaves out small countries people actually visit (Singapore,
-  Malta, Bahrain, Monaco…).
+- **Map data: simplified first, detail on zoom.** We need world-atlas 50m, because 110m drops
+  countries people actually visit (Singapore, Monaco, Hong Kong, Macao, Saint Lucia). But
+  triangulating all ~80k points of 50m on the main thread was most of the time-to-globe. So
+  `scripts/build-world.mjs` builds `src/assets/world-simplified.json` once: every country,
+  ~15k points, 73 KB gzipped instead of 236 KB. That file is what gets drawn first. The full
+  50m file loads in the background when the browser is idle, and then:
+  - the **selected** country's shapes are swapped to full detail immediately;
+  - the **rest of the globe** is upgraded to full detail progressively, which Yash asked
+    for. Countries are swapped in batches of at most `UPGRADE_BATCH_POINTS` (5,000) points,
+    one batch per idle period, and batches pause while the globe is being dragged. Swapping
+    the whole world in one update was tried on paper and rejected: it repeats the full
+    ~80k-point triangulation in one main-thread block, which shows up as a visible freeze a
+    second or two after the globe appears, often mid-drag.
+  globe.gl tracks each polygon by its own ID, so only swapped countries are rebuilt.
+  Transitions are switched off while the upgrade runs, because a swapped country is a new
+  object to globe.gl and would otherwise visibly grow in from the surface.
+- **The download starts with the route, not the globe.** `components/travel/world-data.ts`
+  has no heavy imports, so `routes/Travel.tsx` can start the simplified-map fetch the moment
+  `/travel` opens, in parallel with the lazy globe chunk. Before this, the fetch only started
+  after the chunk had loaded and mounted. Both maps are emitted as static assets (`?url`),
+  because parsing JSON from a fetch is much cheaper than parsing it as a JS literal.
 - **Colors are tokens.** WebGL cannot read `var()`, so the component reads the `--globe-*`
   tokens with `getComputedStyle` and reads them again when the theme changes. It watches
   `data-theme` with a MutationObserver plus the OS media query; see `useResolvedTheme` in
@@ -50,6 +66,9 @@ add nothing to the cost of `/resume`, the page recruiters load.
 - Adding a trip is a data edit in `src/content/travel.ts`. `country` must exactly match a
   world-atlas `properties.name`. A mismatch does not throw: the country stays unfilled, and
   in dev the console names it.
+- After upgrading `world-atlas`, re-run `node scripts/build-world.mjs`. The script fails if
+  any country loses its shape; raise `KEEP` if it does. Polygon cap curvature is left at the
+  library default (5°): a lower value means more triangles for no visible gain.
 - `three` is a direct dependency only so its types and `MeshPhongMaterial` can be imported.
   It is pinned to the range globe.gl wants so npm dedupes it. **If the versions drift, two
   copies of three.js ship and the material may not render.** Check with `npm ls three` after
